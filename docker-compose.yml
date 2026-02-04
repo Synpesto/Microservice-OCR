@@ -1,0 +1,162 @@
+
+
+services:
+  backend:
+    build:
+      context: .
+      dockerfile: app/utils/Dockerfile
+    env_file:
+      - .env
+    volumes:
+      - .:/app:delegated,rw
+      - backend_data:/home/app/media
+    ports:
+      - "8000:8000"
+    networks:
+      - tesseract_ocr_net
+    depends_on:
+      - mongo
+    command: uvicorn app.main:app --host 0.0.0.0 --reload
+
+  tesseract:
+    build:
+      context: .
+      dockerfile: app/utils/Dockerfile
+    ports:
+      - "8001:8000"
+    environment:
+      - CELERY_BROKER_URL=redis://redis:6379/0
+      - CELERY_RESULT_BACKEND=redis://redis:6379/0
+      - PYTHONPATH=/app
+    depends_on:
+      - redis
+    volumes:
+      - .:/app:delegated,rw
+    networks:
+      - tesseract_ocr_net
+
+  celery:
+    build:
+      context: .
+      dockerfile: app/utils/Dockerfile
+    command: celery -A app.services.ocr worker --loglevel=INFO -n ocr@%h
+    environment:
+      - CELERY_BROKER_URL=redis://redis:6379/0
+      - CELERY_RESULT_BACKEND=redis://redis:6379/0
+      - PYTHONPATH=/app
+    depends_on:
+      redis:
+        condition: service_healthy
+    volumes:
+      - .:/app:delegated,rw
+      - backend_data:/home/app/media
+    networks:
+      - tesseract_ocr_net
+
+  img_prepro_celery:
+    build:
+      context: .
+      dockerfile: app/utils/Dockerfile
+    command: celery -A app.services.img_preprocess worker --loglevel=INFO -n img_prepro@%h
+    environment:
+      - CELERY_BROKER_URL=redis://redis:6379/0
+      - CELERY_RESULT_BACKEND=redis://redis:6379/0
+      - PYTHONPATH=/app
+    depends_on:
+      redis:
+        condition: service_healthy
+    volumes:
+      - .:/app:delegated,rw
+      - backend_data:/home/app/media
+    networks:
+      - tesseract_ocr_net
+
+  tesseract_celery:
+    build:
+      context: .
+      dockerfile: app/utils/Dockerfile
+    command: celery -A app.services.tesseract worker --loglevel=INFO -n tesseract@%h
+    environment:
+      - CELERY_BROKER_URL=redis://redis:6379/0
+      - CELERY_RESULT_BACKEND=redis://redis:6379/0
+      - PYTHONPATH=/app
+    depends_on:
+      redis:
+        condition: service_healthy
+    volumes:
+      - .:/app:delegated,rw
+      - backend_data:/home/app/media
+    networks:
+      - tesseract_ocr_net
+
+
+  mongo:
+    image: mongo
+    restart: always
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: mongo
+      MONGO_INITDB_ROOT_PASSWORD: mongo
+    volumes:
+      - mongo_db_data:/data/db
+    networks:
+      - tesseract_ocr_net
+    ports:
+      - "27017:27017"
+
+  mongo-express:
+    image: mongo-express
+    restart: always
+    ports:
+      - '8081:8081'
+    environment:
+      ME_CONFIG_MONGODB_ADMINUSERNAME: mongo
+      ME_CONFIG_MONGODB_ADMINPASSWORD: mongo
+      ME_CONFIG_MONGODB_URL: mongodb://mongo:mongo@mongo:27017/
+      ME_CONFIG_BASICAUTH: false
+    networks:
+      - tesseract_ocr_net
+    depends_on:
+      - mongo
+
+# TODO: Setup Message Queue
+  redis:
+    image: redis:alpine
+    container_name: redis-cache
+    restart: on-failure
+    ports:
+      - '6379:6379'
+    command: redis-server
+    volumes:
+      - cache:/data
+    networks:
+      - tesseract_ocr_net
+    healthcheck:
+      test: [ "CMD", "redis-cli", "ping" ]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+  flower:
+    build:
+      context: .
+      dockerfile: app/utils/Dockerfile
+    command: celery -A app.services.ocr flower --port=5555
+    ports:
+      - "5555:5555"
+    environment:
+      - CELERY_BROKER_URL=redis://redis:6379/0
+      - CELERY_RESULT_BACKEND=redis://redis:6379/0
+    depends_on:
+      redis:
+        condition:
+          service_healthy
+    networks:
+      - tesseract_ocr_net
+
+
+volumes:
+  backend_data:
+  mongo_db_data:
+  cache:
+
+networks:
+  tesseract_ocr_net:
