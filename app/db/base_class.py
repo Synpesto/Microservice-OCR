@@ -8,5 +8,5 @@ Base = Model
 
 class BaseModel(Base):
     doc_id: uuid.UUID = Field(default_factory=uuid.uuid4)
-    create_at: datetime
+    created_at: datetime
     updated_at: datetime

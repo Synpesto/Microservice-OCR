@@ -6,8 +6,17 @@ from app.model.ocr import PreProsImgResponse
 from celery import Celery
 
 
-app = Celery('ocr', broker=os.environ.get("CELERY_BROKER_URL"))
 
+app = Celery('ocr_worker', broker=os.environ.get("CELERY_BROKER_URL"))
+
+app.conf.update(
+    task_serializer='json',
+    result_serializer='json',
+    accept_content=['json'],
+    timezone='UTC',
+    enable_utc=True,
+    broker_connection_retry_on_startup=True
+)
 
 def check_until_done(url):
     attempts = 0
@@ -52,4 +61,4 @@ def create_task(img: str):
         return text
     except Exception as e:
         print(e)
-        return {"text": "error"}
+        return {"error": str(e)}

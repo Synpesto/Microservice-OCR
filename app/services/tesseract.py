@@ -5,14 +5,8 @@ import pytesseract
 from celery import Celery
 
 
-broker_url = os.environ.get("CELERY_BROKER_URL", "redis://redis:6379/0")
-result_backend = os.environ.get("CELERY_RESULT_BACKEND", "redis://redis:6379/0")
-
-app = Celery(
-    'tesseract',
-    broker=broker_url,
-    backend=result_backend
-)
+# TODO: Compare to chapter 8, create channel for worker
+app = Celery('tesseract_celery', broker=os.environ.get("CELERY_BROKER_URL"))
 
 app.conf.update(
     task_serializer='json',
@@ -29,6 +23,6 @@ def start_ocr_preprocess(img: str):
         f.write(base64.b64decode(img))
     text = pytesseract.image_to_string("img.jpg")
     # TODO: Don't understand why. I only copy from the guideline
-    time.sleep(30)
+    time.sleep(1) #Default 30s
     os.remove("img.jpg")
     return text

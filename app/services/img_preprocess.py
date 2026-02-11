@@ -7,7 +7,7 @@ import io
 import numpy as np
 from deskew import determine_skew
 
-app = Celery('img_preprocess', broker=os.environ.get("CELERY_BROKER_URL"))
+app = Celery('img_prepro_celery', broker=os.environ.get("CELERY_BROKER_URL"))
 
 
 @app.task(name="start_img_preprocess")

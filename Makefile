@@ -10,8 +10,7 @@ down:
 	docker compose down
 
 rebuild:
-	docker compose down
-	docker compose build --no-cache
+	docker compose build
 	docker compose up -d
 
 restart:
@@ -23,3 +22,6 @@ logs:
 clean:
 	docker compose down -v --rmi all
 	docker system prune -af
+
+clean-image:
+	docker image prune -v

@@ -24,10 +24,28 @@ services:
       dockerfile: app/utils/Dockerfile
     ports:
       - "8001:8000"
+    command: uvicorn main:app --host 0.0.0.0 --reload
     environment:
       - CELERY_BROKER_URL=redis://redis:6379/0
       - CELERY_RESULT_BACKEND=redis://redis:6379/0
       - PYTHONPATH=/app
+    depends_on:
+      - redis
+    volumes:
+      - .:/app:delegated,rw
+    networks:
+      - tesseract_ocr_net
+
+  img_prepro:
+    build:
+      context: .
+      dockerfile: app/utils/Dockerfile
+    ports:
+      - "8003:8000"
+    command: uvicorn main:app --host 0.0.0.0 --reload
+    environment:
+      - CELERY_BROKER_URL=redis://redis_img_prepro:6379/0
+      - CELERY_RESULT_BACKEND=redis://redis_img_prepro:6379/0
     depends_on:
       - redis
     volumes:
@@ -135,6 +153,7 @@ services:
       interval: 5s
       timeout: 3s
       retries: 5
+
   flower:
     build:
       context: .
